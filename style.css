@@ -34,3 +34,5 @@ body{background:linear-gradient(145deg,var(--bg),#234c56)}body.light{background:
 .peer-avatar{width:clamp(41px,8.5vw,77px);opacity:.9;gap:0}.peer-avatar span{font-size:12px;max-width:90px;line-height:1.15}.peer-avatar img{display:block;object-fit:contain;object-position:center bottom}
 
 #peerLayer{overflow:visible}.peer-avatar{transform:translateX(-50%);transition:none}.peer-avatar img{height:clamp(41px,8.5dvh,77px);width:100%}
+
+#peerLayer{z-index:3}#answers{z-index:4}#hero{z-index:5}
