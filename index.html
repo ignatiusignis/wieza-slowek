@@ -8,8 +8,16 @@
 .floor{bottom:30%;pointer-events:none}.floor span{height:clamp(44px,9dvh,70px);border-bottom:7px solid var(--accent);border-radius:7px;background:var(--stone);opacity:.85}
 #ledge{display:none} #hero{bottom:calc(30% + clamp(44px,9dvh,70px));left:calc(50% - 15px);scale:1}
 @media(max-width:400px){main{padding:8px}.platform{font-size:.8em}}
+#game:not([hidden]){display:flex;flex-direction:column;height:calc(100dvh - 32px);min-height:320px}
+#game header{flex:none} #tower{flex:1;min-height:0;height:auto;margin:8px 0;--step:calc((100% - var(--platform-h) - 24px)/3.35);--platform-h:clamp(32px,6dvh,54px);--base:8px}
+#answers,.floor{bottom:calc(var(--base) + var(--step))}
+.floor{bottom:var(--base)}
+.platform,.floor span{height:var(--platform-h);min-height:0}
+#hero{bottom:calc(var(--base) + var(--platform-h));height:48px}
+#prompt,#feedback{flex:none}
+@media(max-width:400px){#game:not([hidden]){height:calc(100dvh - 16px)}}
 </style></head><body><main>
-<section id="home"><div class="menu"><h1>Wieża słówek</h1><button id="new">Nowa gra</button><button id="settings">Opcje</button><small>Wersja testowa 0.2.0</small></div></section>
+<section id="home"><div class="menu"><h1>Wieża słówek</h1><button id="new">Nowa gra</button><button id="settings">Opcje</button><small>Wersja testowa 0.3.0</small></div></section>
 <section id="setup" hidden><div class="menu"><h2>Nowa gra</h2><div id="categories"></div><label>Kierunek tłumaczenia<select id="direction" style="display:block;width:100%"><option value="en">ENG → PL</option><option value="pl">PL → ENG</option><option value="mix">Mieszane</option></select></label><button id="start">Rozpocznij</button><button id="back">Powrót</button></div></section>
 <section id="game" hidden><header><span id="hp" aria-label="Życia"></span><span id="height">0 m</span><span id="clock">00:00</span><button id="pause">Ⅱ Pauza</button></header><div id="tower"><div id="answers"></div><div id="ledge"></div><div id="floors"></div><div id="hero"></div></div><div id="prompt"></div><div id="feedback" aria-live="polite"></div></section>
 <section id="end" hidden><div class="menu"><h1>Koniec gry</h1><div id="summary"></div><button id="again">Zagraj ponownie</button><button id="endhome">Menu główne</button></div></section>
@@ -36,17 +44,18 @@ setInterval(()=>{if(screen==='game')hud()},150);
 function draw(dir){if(!decks[dir].length){decks[dir]=shuffle(pool);if(decks[dir].length>1&&decks[dir][0]===previous[dir])decks[dir].push(decks[dir].shift())}return previous[dir]=decks[dir].shift()}
 function question(){const dir=mode==='mix'?nextDir:mode;if(mode==='mix')nextDir=dir==='en'?'pl':'en';const other=dir==='en'?'pl':'en',word=draw(dir);current={word,dir,answer:word[other]};$('prompt').textContent=word[dir];const distractors=shuffle([...new Set(pool.map(w=>w[other]))].filter(w=>w!==current.answer)).slice(0,3);$('answers').replaceChildren();for(const answer of shuffle([current.answer,...distractors])){const b=document.createElement('button');b.className='platform';b.textContent=answer;b.onclick=()=>choose(b,answer);$('answers').append(b)}locked=false}
 function makeFloor(level){const f=document.createElement('div');f.className='floor';f.dataset.level=level;for(let i=0;i<4;i++)f.append(document.createElement('span'));$('floors').append(f);return f}
-function layoutFloors(){const step=stepSize();$('floors').replaceChildren();floorRows=[];for(let level=Math.max(0,height-3);level<=height;level++){const f=makeFloor(level);f.style.transform='translateY('+((height-level)*step)+'px)';floorRows.push(f)}placeHero()}
-function stepSize(){return Math.min(220,Math.max(100,window.innerHeight*.24))}
+function layoutFloors(){const step=stepSize();$('floors').replaceChildren();floorRows=[];for(let level=Math.max(0,height-3);level<=height+3;level++){if(level===height+1)continue;const f=makeFloor(level);f.style.transform='translateY('+((height-level)*step)+'px)';floorRows.push(f)}placeHero()}
+function stepSize(){const tower=$('tower');return (tower.clientHeight-$('answers').offsetHeight-24)/3.35}
 function placeHero(){const a=$('answers').children[lane];if(a){const t=$('tower').getBoundingClientRect(),r=a.getBoundingClientRect();$('hero').style.left=(r.left+r.width/2-t.left-$('tower').clientLeft-15)+'px'}}
 function start(){pool=[...document.querySelectorAll('#categories input:checked')].flatMap(c=>BANK[c.value]);if(!pool.length)return;round++;mode=$('direction').value;nextDir=Math.random()<.5?'en':'pl';decks={en:[],pl:[]};previous={};hp=3;height=best=correct=wrong=elapsed=0;running=false;paused=false;locked=false;$('feedback').textContent='';$('hero').style.opacity=1;show('game');camera=0;lane=1;$('tower').style.setProperty('--wall','0px');question();layoutFloors();run();hud()}
 async function choose(b,answer){if(locked||paused||screen!=='game')return;locked=true;const token=round;for(const btn of $('answers').children)btn.disabled=true;const good=answer===current.answer;b.classList.add(good?'good':'bad');if(good){height++;correct++;best=Math.max(best,height);$('feedback').textContent='Dobrze!'}else{height=Math.max(0,height-1);hp--;wrong++;$('feedback').textContent='Poprawnie: '+current.answer;for(const btn of $('answers').children)if(btn.textContent===current.answer)btn.classList.add('good')}hud();const hero=$('hero'),hr=hero.getBoundingClientRect(),r=b.getBoundingClientRect(),step=stepSize();
 const targetLane=[...$('answers').children].indexOf(b),dx=r.left+r.width/2-hr.left-hr.width/2;
 const move=good?step:(floorRows.some(f=>Number(f.dataset.level)===height+1)?-step:0);
-const duration=good?800:1000;
+const duration=good?800/1.2:1000/1.2;
 const frames=good?[{transform:'translate(0,0)'},{transform:'translate('+dx*.6+'px,'+(-step-45)+'px)',offset:.42},{transform:'translate('+dx+'px,'+(-step)+'px)',offset:.55},{transform:'translate('+dx+'px,0px)'}]:[{transform:'translateY(0)'},{transform:'translateY('+(-move)+'px)',offset:.55},{transform:'translateY(0)'}];
 animation=hero.animate(frames,{duration,fill:'forwards',easing:'linear'});
 const opts={duration,fill:'forwards',easing:'linear'};
+if(good){const f=makeFloor(height+3);f.style.transform='translateY('+(-4*step)+'px)';floorRows.push(f)}else if(move<0){const f=makeFloor(height);f.style.transform='translateY('+step+'px)';if(floorRows.some(row=>row.dataset.level===f.dataset.level))f.remove();else floorRows.push(f)}
 const shiftFrames=[{transform:'translateY(0)'},{transform:'translateY(0)',offset:.55},{transform:'translateY('+move+'px)'}];
 extraAnimations=[$('answers').animate(shiftFrames,opts),$('tower').animate([{backgroundPosition:'0 '+camera+'px'},{backgroundPosition:'0 '+camera+'px',offset:.55},{backgroundPosition:'0 '+(camera+move)+'px'}],opts)];
 for(const f of floorRows){const base=(Number(f.dataset.level)-(good?height-1:height+(move<0?1:0)))*-step;extraAnimations.push(f.animate([{transform:'translateY('+base+'px)'},{transform:'translateY('+base+'px)',offset:.55},{transform:'translateY('+(base+move)+'px)'}],opts))}
